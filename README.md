@@ -7,7 +7,7 @@
 ## 特性
 
 - **自动检测**：定时轮询 GitHub Releases API；首次添加只建立版本基线，不会把旧版本误报为更新；断网或限流时保留上次缓存。
-- **主动提醒**：站内警报条与未读徽章、浏览器桌面通知、企业微信 / 钉钉 / Slack / 自定义 JSON Webhook。
+- **主动提醒**：站内警报条与未读徽章、浏览器桌面通知、企业微信 / 钉钉 / Slack / Bark / 自定义 JSON Webhook。
 - **信息完整**：Release Notes 渲染、构建产物下载列表（文件大小与下载次数）、星标热度刻度、检测历史时间线。
 - **集中管理**：分组、搜索、状态筛选、排序、列表 / 卡片视图（视图选择持久化）、忽略指定版本、预发布版开关、单项目立即检查。
 - **双语与响应式**：简体中文 / English 在设置中切换并持久化；PC 为完整表格通道，手机为紧凑卡片 + 底部快捷栏。
@@ -44,7 +44,7 @@ chmod +x start.sh
 
 | 设置 | 说明 | 默认值 |
 |---|---|---|
-| 自动检查间隔 | 1 ~ 1440 分钟 | 20 分钟 |
+| 自动检查间隔 | 1 ~ 1440 分钟 | 15 分钟 |
 | GitHub Token | 匿名额度 60 次/小时；配置只读 Token 后提升到 5000 次/小时 | 空 |
 | Webhook 地址 | 发现新版本时自动推送 | 空 |
 | 启动时立即检查 | 服务启动就跑一轮检测 | 开启 |
@@ -52,7 +52,7 @@ chmod +x start.sh
 | 界面语言 | 简体中文 / English | 简体中文 |
 | 默认视图 | 列表 / 卡片，切换后自动保存 | 列表 |
 
-Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面，也不会随 `/api/export` 导出。
+Token 与 Webhook 地址仅保存在本机 `data/config.json`，不会回显到页面，导出配置时也会自动清空（Webhook URL 自带设备密钥，等同于凭证）。
 
 ## Webhook 推送格式
 
@@ -63,7 +63,7 @@ Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面�
 | `qyapi.weixin.qq.com` | 企业微信 Markdown |
 | `oapi.dingtalk.com` | 钉钉 Markdown |
 | `hooks.slack.com` | Slack text |
-| 含 `bark` 或以 `?type=bark` 结尾 | Bark：`{ title, body, url, group, sound }`，点击通知直达 Release |
+| URL 含 `bark` 或带 `type=bark` 参数 | Bark：`{ title, body, url, group, sound }`，点击通知直达 Release |
 | 其他 | 自定义 JSON：`{ title, text, event }` |
 
 设置弹窗里的「测试 Webhook」按钮会保存当前输入框地址并立即推送一条示例消息，用来验证连通性；「测试通知」只测浏览器桌面通知。
@@ -81,7 +81,7 @@ Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面�
 | `POST` | `/api/read` | 标记已读（`{ "all": true }` 或 `{ "id": "..." }`） |
 | `PATCH` | `/api/settings` | 更新设置并立即重排检查计划 |
 | `POST` | `/api/webhook/test` | 向已配置的 Webhook 推送一条测试消息 |
-| `GET` | `/api/export` | 导出配置（已剔除 Token） |
+| `GET` | `/api/export` | 导出配置（已剔除 Token 与 Webhook 地址） |
 
 ## 目录结构
 
@@ -89,6 +89,7 @@ Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面�
 .
 ├── README.md                  # 项目说明
 ├── CONTRIBUTING.md            # 开发与提交约定
+├── LICENSE                    # MIT 许可证
 ├── .gitignore                 # 排除运行数据、Token、.env 与临时产物
 ├── package.json
 ├── server.js                  # 零依赖 Node.js HTTP 服务与定时轮询
@@ -137,6 +138,9 @@ git push -u origin main
 
 **桌面通知没有弹出？**
 浏览器需要授权一次：打开「设置 → 测试通知」并允许通知权限。
+
+**Webhook / Bark 收不到推送？**
+先点「设置 → 测试 Webhook」：若提示失败，会直接给出 HTTP 状态码或平台返回的业务错误码（如 `errcode`、`code`）；钉钉自定义机器人需选「关键词」并填 `GitHub`（不支持加签）；飞书等平台需经自建中转适配。
 
 ## 开发
 

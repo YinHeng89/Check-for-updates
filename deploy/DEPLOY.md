@@ -49,12 +49,12 @@ curl http://127.0.0.1:3377/api/health
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `RR_BIND` | `127.0.0.1` | 宿主机监听地址。公网直开可改 `0.0.0.0`，但更推荐保持 `127.0.0.1` + Nginx 反代 |
+| `RR_BIND` | `127.0.0.1` | 宿主机监听地址。改为 `0.0.0.0` 才允许其他机器访问；更推荐保持 `127.0.0.1` + Nginx 反代 |
 | `RR_PORT` | `3377` | 宿主机访问端口 |
-| `PUID` / `PGID` | 当前用户 | 容器运行用户 ID，必须与宿主机 `app/` 目录属主一致，否则写 `data/` 会 403 |
+| `PUID` / `PGID` | 当前用户 | 容器运行用户 ID，必须与宿主机 `app/` 目录属主一致，否则写 `data/` 会 EACCES |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
-修改 `.env` 后执行 `docker compose up -d` 生效。
+修改 `.env` 后**必须执行 `docker compose up -d --force-recreate`** 才生效：`RR_BIND` 决定端口映射，`PUID/PGID` 决定容器 `user`，两者都是容器创建参数，单纯 `restart` 不会更新。
 
 **为什么不用改代码**：`server.js` 已支持 `HOST` / `PORT` 环境变量，且 `DATA_DIR` 基于 `__dirname`；compose 里传 `HOST=0.0.0.0`，挂载 `./app:/app`，数据与代码自然持久化。
 
@@ -76,17 +76,21 @@ docker compose logs --tail=100 # 查看最近 100 行
 代码在宿主机，不涉及镜像重建：
 
 ```bash
-# 从本地同步（在本地机器执行）
+# 方式一：从本地只同步代码（在本地机器执行）
 scp server.js package.json root@服务器IP:/opt/deploy/app/
 scp public/* root@服务器IP:/opt/deploy/app/public/
 
-# 在服务器重启容器
+# 方式二：上传最新 release-radar-deploy.tar.gz 并解包覆盖（不会动 .env 与 app/data）
+scp release-radar-deploy.tar.gz root@服务器IP:/opt/deploy/
+ssh root@服务器IP 'cd /opt/deploy && tar xzf release-radar-deploy.tar.gz --strip-components=1'
+
+# 在服务器重启容器（代码在挂载目录，无需重建镜像）
 ssh root@服务器IP 'cd /opt/deploy && docker compose restart'
 ```
 
 ## 6. 迁移本机已有数据与备份
 
-**迁移本机监控列表**：把本机 `data/config.json` 拷到服务器 `app/data/`（首次启动前或先停容器），重启即可沿用已添加的仓库、分组、设置与历史。注意 `config.json` 里可能含 GitHub Token，传输时用 scp，别放公开位置。
+**迁移本机监控列表**：把本机 `data/config.json` 与 `data/state.json` 一起拷到服务器 `app/data/`（首次启动前或先停容器），重启即可沿用已添加的仓库、分组、设置与检测历史（仓库列表和设置在 `config.json`，版本缓存与历史在 `state.json`）。注意 `config.json` 里可能含 GitHub Token 与 Webhook 地址，传输时用 scp，别放公开位置。
 
 **备份**（只需备份 `data/`）：
 
@@ -125,6 +129,7 @@ server {
 | 现象 | 排查 |
 |---|---|
 | 映射端口后访问 Connection refused | 确认 compose 里 `HOST: 0.0.0.0` 存在；检查 `RR_BIND`、防火墙与安全组 |
+| 宿主机 `curl 127.0.0.1:3377` 正常，但局域网 IP 访问不通 | `docker compose ps` 看 `PORTS` 是否为 `127.0.0.1:3377->3377/tcp`；改 `.env` 的 `RR_BIND=0.0.0.0` 后 `docker compose up -d --force-recreate`，再放行防火墙 |
 | 页面打不开但容器在跑 | `docker compose logs --tail=50`；`curl http://127.0.0.1:3377/api/health` |
 | 写配置报 `[saveAll] EACCES: permission denied, open '/app/data/config.json.tmp'` | 见下方「权限错误专项排查」，**必须 `up -d --force-recreate`**，单纯 `restart` 不生效 |
 | 一直提示 API 限流 | 匿名额度 60 次/小时，在「设置 → GitHub Token」填只读 Token 提升到 5000 次/小时 |
@@ -132,7 +137,7 @@ server {
 
 ### 权限错误专项排查（`config.json.tmp` EACCES）
 
-日志同时出现 `Release Radar 已启动` 和 `[saveAll] EACCES`，说明服务进程跑起来了，但宿主机挂载的 `app/data` 对容器用户不可写。新版 `server.js` 会在启动时做写探针，不可写时直接中止并打印容器 uid/gid 与目录属主。
+旧版 `server.js` 在 `saveAll()` 失败后仍会启动监听，因此日志会同时出现 `Release Radar 已启动` 和 `[saveAll] EACCES`——服务看似正常，实际所有写盘都失败。当前版本在启动前做了写探针，不可写时会打印 `[启动中止] 数据目录不可写` 及容器 uid/gid、目录属主并直接退出（`exit 1`），不会再出现「假启动成功」。
 
 在服务器部署目录执行，一次定位并修复：
 

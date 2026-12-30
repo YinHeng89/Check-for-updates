@@ -649,6 +649,7 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && p === '/api/export') {
     const safe = JSON.parse(JSON.stringify(config));
     safe.settings.githubToken = '';
+    safe.settings.webhookUrl = '';
     return sendJson(res, 200, safe);
   }
 
