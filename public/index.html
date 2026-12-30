@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Release Radar · 版本监控台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <!-- 铭牌顶栏 -->
+    <header class="plate">
+      <div class="plate-id">
+        <div class="mark"><img src="/favicon.svg" alt="Release Radar"></div>
+        <div>
+          <div class="id">RELEASE RADAR / RR-01</div>
+          <div class="sub" data-i18n="brand_sub">GITHUB 版本监控单元 · 本地节点</div>
+        </div>
+      </div>
+      <div class="plate-right">
+        <span class="sys"><span class="led" id="sync-led"></span><span id="sync-text">SYNC ONLINE</span></span>
+        <span class="sys hide-sm"><span data-i18n="interval">间隔</span> <b id="interval-label">20 分钟</b></span>
+        <span class="sys hide-md mono" id="clock">--:--:--</span>
+        <button class="btn hide-xs" id="btn-history" title="发布历史">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span class="hide-sm" data-i18n="mob_history">历史</span>
+        </button>
+        <button class="btn hide-xs" id="btn-settings" title="系统设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2 2-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-2.8v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2-2 .1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3v-2.8h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2-2 .1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3h2.8v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2 2-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21v2.8h-.1a1.6 1.6 0 0 0-1.5 1Z"/></svg>
+          <span class="hide-sm" data-i18n="mob_settings">设置</span>
+        </button>
+        <button class="btn btn-solid" id="btn-check">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+          <span data-i18n="run_scan">立即检查</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 仪表读数 -->
+    <div class="gauges">
+      <div class="gauge"><div class="k"><span data-i18n="ch_tracked">监控项目</span><span>CH-01</span></div><div class="v" id="stat-total">0</div><div class="ticks" id="ticks-total"></div></div>
+      <div class="gauge"><div class="k"><span data-i18n="ch_unread">未读警报</span><span>CH-02</span></div><div class="v red" id="stat-unread">0</div><div class="ticks" id="ticks-unread"></div></div>
+      <div class="gauge"><div class="k"><span data-i18n="ch_week">近 7 天发布</span><span>CH-03</span></div><div class="v amber" id="stat-week">0</div><div class="ticks" id="ticks-week"></div></div>
+      <div class="gauge"><div class="k"><span data-i18n="ch_errors">同步异常</span><span>CH-04</span></div><div class="v" id="stat-errors">0</div><div class="ticks" id="ticks-errors"></div></div>
+    </div>
+
+    <!-- 告警条 -->
+    <div class="alarm" id="notice-bar" hidden>
+      <b data-i18n="alarm_tag">[ 警报 ]</b>
+      <span id="notice-text"></span>
+      <button id="btn-mark-all" data-i18n="ack_all">全部已读</button>
+      <button class="alarm-close" id="notice-close" title="关闭">×</button>
+    </div>
+
+    <!-- 控制区 -->
+    <div class="control">
+      <div class="control-left">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" type="text" data-i18n-ph="search_ph" placeholder="搜索项目 / 版本 / 分组..." autocomplete="off">
+        </div>
+        <div class="tabs" id="group-tabs"></div>
+      </div>
+      <div class="control-right">
+        <div class="segmented" id="status-filter">
+          <button class="active" data-status="all" data-i18n="filter_all">全部</button>
+          <button data-status="unread" data-i18n="filter_unread">未读</button>
+          <button data-status="error" data-i18n="filter_error">异常</button>
+        </div>
+        <select id="sort" class="select" title="排序">
+          <option value="recent" data-i18n="sort_recent">发布时间 ↓</option>
+          <option value="updated" data-i18n="sort_updated">发现时间 ↓</option>
+          <option value="name" data-i18n="sort_name">名称 A-Z</option>
+          <option value="stars" data-i18n="sort_stars">星标 ↓</option>
+        </select>
+        <div class="segmented view-toggle" id="view-toggle">
+          <button class="active" data-view="list" title="通道列表">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <button data-view="grid" title="模块卡片">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 监控通道 -->
+    <div class="section">
+      <div class="sec-head">
+        <span class="t" data-i18n="watch_list">监控通道</span>
+        <div class="sec-right">
+          <span><span data-i18n="visible">共</span> <b id="visible-count">0</b></span>
+          <span class="hide-sm"><span data-i18n="last_check">上次检查</span> <b id="stat-last">--</b></span>
+          <button class="btn" id="btn-add" data-i18n="add_unit">+ 添加项目</button>
+        </div>
+      </div>
+      <div class="thead">
+        <span data-i18n="th_state">状态</span><span data-i18n="th_repo">项目</span><span data-i18n="th_build">版本 / TAG</span><span data-i18n="th_group">分组</span><span data-i18n="th_published">发布时间</span><span data-i18n="th_stars">星标</span><span class="th-act" data-i18n="th_action">操作</span>
+      </div>
+      <div id="repo-grid" class="repo-grid list-view"></div>
+      <div id="empty-state" class="empty-state" hidden></div>
+    </div>
+
+    <footer class="statusbar">
+      <span class="sb-item" id="rate-info">API QUOTA --</span>
+      <span class="sb-item" id="next-check">下次检查：--</span>
+      <span class="sb-item hide-sm" data-i18n="store">数据：DATA/*.JSON</span>
+      <span class="sb-right"><span class="led"></span><span id="status-text">STATUS: NOMINAL</span></span>
+    </footer>
+  </div>
+
+  <!-- 移动端底部快捷栏 -->
+  <nav class="mobile-bar">
+    <button data-mobile="check"><span>↻</span><span data-i18n="mob_check">检查</span></button>
+    <button data-mobile="add"><span>+</span><span data-i18n="mob_add">添加</span></button>
+    <button data-mobile="history"><span>◷</span><span data-i18n="mob_history">历史</span></button>
+    <button data-mobile="settings"><span>⚙</span><span data-i18n="mob_settings">设置</span></button>
+  </nav>
+
+  <!-- 详情抽屉 -->
+  <div class="overlay" id="detail-overlay" hidden></div>
+  <aside class="drawer" id="detail-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <span class="detail-avatar" id="detail-avatar"></span>
+      <div class="drawer-head-text">
+        <div class="drawer-eyebrow" id="detail-eyebrow">CHANNEL DETAIL</div>
+        <h2 id="detail-title"></h2>
+      </div>
+      <button class="btn btn-icon" id="detail-close">×</button>
+    </div>
+    <div class="drawer-body" id="detail-body"></div>
+  </aside>
+
+  <!-- 更新历史抽屉 -->
+  <aside class="drawer" id="history-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-head-text">
+        <div class="drawer-eyebrow" data-i18n="history_eyebrow">发布历史</div>
+        <h2 data-i18n="history_title">检测时间线</h2>
+      </div>
+      <button class="btn btn-icon" id="history-close">×</button>
+    </div>
+    <div class="drawer-body" id="history-body"></div>
+  </aside>
+
+  <!-- 添加项目弹窗 -->
+  <div class="modal-backdrop" id="add-modal" hidden>
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="add_title">添加监控项目</h3><button class="btn btn-icon" data-close="add-modal">×</button></div>
+      <form id="add-form">
+        <label class="field-label" data-i18n="repo_label">GITHUB 仓库</label>
+        <textarea id="add-input" class="textarea" rows="3" data-i18n-ph="add_ph" placeholder="支持批量，每行一个：&#10;owner/repo&#10;https://github.com/owner/repo" required></textarea>
+        <div class="field-hint" data-i18n="add_hint">首次添加会自动建立版本基线，不会把旧版本误报为更新。</div>
+        <div class="form-row">
+          <div class="form-col">
+            <label class="field-label" data-i18n="group_label">分组</label>
+            <select id="add-group-select" class="select" style="width:100%"></select>
+            <input id="add-group-custom" class="input" style="margin-top:6px" type="text" data-i18n-ph="group_ph" placeholder="例如：开发工具" hidden>
+          </div>
+          <div class="form-col form-check"><label class="checkbox"><input id="add-prerelease" type="checkbox"> <span data-i18n="prerelease">监控预发布版</span></label></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close="add-modal" data-i18n="cancel">取消</button>
+          <button type="submit" class="btn btn-solid" id="add-submit" data-i18n="add_submit">添加并开始监控</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="settings_title">系统设置</h3><button class="btn btn-icon" data-close="settings-modal">×</button></div>
+      <form id="settings-form">
+        <label class="field-label" data-i18n="lang_label">界面语言</label>
+        <select id="set-lang" class="select" style="width:100%">
+          <option value="zh" data-i18n="lang_zh">简体中文</option>
+          <option value="en" data-i18n="lang_en">English</option>
+        </select>
+
+        <label class="field-label" style="margin-top:16px" data-i18n="interval_label">自动检查间隔（分钟）</label>
+        <input id="set-interval" class="input" type="number" min="1" max="1440" value="20">
+
+        <label class="field-label" style="margin-top:16px"><span data-i18n="token_label">GITHUB TOKEN</span> <span class="label-opt" data-i18n="token_opt">可选</span></label>
+        <input id="set-token" class="input" type="password" placeholder="ghp_...">
+        <div class="field-hint" data-i18n="token_hint">仅保存在本机 data/config.json，不会展示在页面上。</div>
+
+        <label class="field-label" style="margin-top:16px"><span data-i18n="webhook_label">WEBHOOK 地址</span> <span class="label-opt" data-i18n="token_opt">可选</span></label>
+        <input id="set-webhook" class="input" type="text" data-i18n-ph="webhook_ph" placeholder="企业微信 / 钉钉 / Slack Bot 地址">
+        <div class="field-hint" data-i18n="webhook_hint">发现新版本时自动推送，支持企业微信、钉钉、Slack 及自定义 JSON。</div>
+
+        <div class="settings-checks">
+          <label class="checkbox"><input id="set-start" type="checkbox" checked> <span data-i18n="start_check">启动时立即检查</span></label>
+          <label class="checkbox"><input id="set-notify" type="checkbox" checked> <span data-i18n="desktop_notify">浏览器桌面通知</span></label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="btn-test-notify" data-i18n="test_notify">测试通知</button>
+          <button type="button" class="btn" data-close="settings-modal" data-i18n="cancel">取消</button>
+          <button type="submit" class="btn btn-solid" data-i18n="save_settings">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toasts"></div>
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

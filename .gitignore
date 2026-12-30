@@ -1,0 +1,31 @@
+# 运行数据与敏感配置（config.json 可能包含 GitHub Token）
+/data/
+deploy/app/data/*
+!deploy/app/data/.gitkeep
+
+# 环境变量
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/.env.*
+!deploy/.env.example
+
+# 部署打包产物（发布前按需重新生成）
+*.tar.gz
+
+# 风格选型稿与本地临时文件
+/demos/
+.preview*.png
+*.tmp
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 编辑器、日志与工作区数据
+.vscode/
+.idea/
+node_modules/
+.workbuddy/
+*.log

@@ -1,0 +1,24 @@
+# Release Radar · 官方 Node 镜像 + 宿主机目录挂载（不构建镜像）
+services:
+  release-radar:
+    image: node:22.14.0-alpine
+    container_name: release-radar
+    restart: unless-stopped
+    init: true
+    working_dir: /app
+    command: ["node", "server.js"]
+    ports:
+      - "${RR_BIND:-127.0.0.1}:${RR_PORT:-3377}:3377"
+    volumes:
+      - ./app:/app
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3377
+      TZ: ${TZ:-Asia/Shanghai}
+    user: "${PUID:-1000}:${PGID:-1000}"
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
