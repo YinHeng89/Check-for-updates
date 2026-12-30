@@ -378,7 +378,7 @@ async function sendWebhook(evt) {
     // Bark：body 为正文，url 为点击通知后的跳转地址
     payload = {
       title,
-      body: `${evt.owner}/${evt.repo} ${evt.tag}\n${evt.name || ''}\n${evt.htmlUrl}`,
+      body: `${evt.owner}/${evt.repo} ${evt.tag}\n${evt.name || ''}`,
       url: evt.htmlUrl,
       group: 'Release Radar',
       sound: 'default'
