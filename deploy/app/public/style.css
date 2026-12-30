@@ -42,8 +42,9 @@ svg{width:14px;height:14px;flex-shrink:0}
 .sub{font-size:9.5px;color:var(--mute);letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plate-right{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:10.5px;color:var(--dim);letter-spacing:.06em;flex-shrink:0}
 .plate-right b{color:var(--text);font-weight:600}
-.sys{display:inline-flex;align-items:center;white-space:nowrap}
+.sys{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .led{display:inline-block;width:7px;height:7px;background:var(--green);margin-right:6px;vertical-align:1px;flex-shrink:0}
+.sys .led{margin-right:0}
 .led.warn{background:var(--amber)}
 .led.err{background:var(--red)}
 .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:6px 12px;font:inherit;font-size:11px;letter-spacing:.06em;cursor:pointer;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:border-color .15s,color .15s,background .15s}
