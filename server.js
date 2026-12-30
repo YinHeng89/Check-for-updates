@@ -79,6 +79,13 @@ function deepMerge(base, extra) {
   return base;
 }
 
+function runtimeIds() {
+  return {
+    uid: typeof process.getuid === 'function' ? process.getuid() : '?',
+    gid: typeof process.getgid === 'function' ? process.getgid() : '?'
+  };
+}
+
 function saveAll() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -89,7 +96,35 @@ function saveAll() {
     fs.renameSync(tmp1, CONFIG_FILE);
     fs.renameSync(tmp2, STATE_FILE);
   } catch (err) {
-    console.error('[saveAll]', err.message);
+    const { uid, gid } = runtimeIds();
+    console.error(`[saveAll] 写入失败 uid=${uid} gid=${gid} path=${DATA_DIR}: ${err.message}`);
+    console.error('[saveAll] 修复：宿主机执行 chown -R <PUID>:<PGID> app/data，再 docker compose up -d --force-recreate');
+  }
+}
+
+function assertDataDirWritable() {
+  const probe = path.join(DATA_DIR, '.write-probe');
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(probe, 'ok');
+    fs.unlinkSync(probe);
+    return true;
+  } catch (err) {
+    const { uid, gid } = runtimeIds();
+    let owner = '目录不存在或不可读';
+    try {
+      const st = fs.statSync(DATA_DIR);
+      owner = `属主 uid=${st.uid} gid=${st.gid} 权限=${(st.mode & 0o777).toString(8)}`;
+    } catch (_) {}
+    console.error('\n[启动中止] 数据目录不可写：' + DATA_DIR);
+    console.error(`  容器进程 uid=${uid} gid=${gid}；${owner}；${err.message}`);
+    console.error('  原因：宿主机挂载的 app/data 属主与 .env 中 PUID/PGID 不一致（或 SELinux 拦截）');
+    console.error('  修复（在服务器部署目录执行）：');
+    console.error('    _u=$(grep "^PUID=" .env | cut -d= -f2); _g=$(grep "^PGID=" .env | cut -d= -f2)');
+    console.error('    chown -R "$_u:$_g" app/data');
+    console.error('    docker compose up -d --force-recreate');
+    console.error('  若仍失败（CentOS/Rocky SELinux）：compose 的 volumes 行尾加 :Z 后同上重建\n');
+    return false;
   }
 }
 
@@ -585,7 +620,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function init() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!assertDataDirWritable()) process.exit(1);
   if (!fs.existsSync(CONFIG_FILE)) {
     config.repos = DEFAULT_REPOS.map(r => ({
       id: makeId(), ...r, includePrerelease: false, ignoreVersion: '', addedAt: Date.now(), meta: null

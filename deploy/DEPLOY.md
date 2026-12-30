@@ -126,9 +126,37 @@ server {
 |---|---|
 | 映射端口后访问 Connection refused | 确认 compose 里 `HOST: 0.0.0.0` 存在；检查 `RR_BIND`、防火墙与安全组 |
 | 页面打不开但容器在跑 | `docker compose logs --tail=50`；`curl http://127.0.0.1:3377/api/health` |
-| 写配置报权限错误 | `PUID/PGID` 与 `app/` 属主不一致，执行 `chown -R $PUID:$PGID app` 后重启 |
+| 写配置报 `[saveAll] EACCES: permission denied, open '/app/data/config.json.tmp'` | 见下方「权限错误专项排查」，**必须 `up -d --force-recreate`**，单纯 `restart` 不生效 |
 | 一直提示 API 限流 | 匿名额度 60 次/小时，在「设置 → GitHub Token」填只读 Token 提升到 5000 次/小时 |
 | 容器访问 GitHub 超时 | 国内服务器先测连通性：`docker compose exec release-radar node -e "fetch('https://api.github.com/rate_limit').then(r=>console.log('HTTP',r.status)).catch(e=>console.log('ERR',e.message))"`。当前代码用 Node 原生 fetch，不读 `HTTP_PROXY`，如需普通 HTTP 代理需改代码 |
+
+### 权限错误专项排查（`config.json.tmp` EACCES）
+
+日志同时出现 `Release Radar 已启动` 和 `[saveAll] EACCES`，说明服务进程跑起来了，但宿主机挂载的 `app/data` 对容器用户不可写。新版 `server.js` 会在启动时做写探针，不可写时直接中止并打印容器 uid/gid 与目录属主。
+
+在服务器部署目录执行，一次定位并修复：
+
+```bash
+cd /opt/deploy   # 换成你的实际目录
+_u=$(grep '^PUID=' .env | cut -d= -f2); _g=$(grep '^PGID=' .env | cut -d= -f2)
+echo "== .env 预期容器用户 =="; echo "$_u:$_g"
+echo "== 宿主机目录属主 =="; stat -c '%U:%G(%u:%g) %a %n' app app/data
+echo "== 容器实际用户与挂载 =="; docker compose exec release-radar id; docker inspect release-radar --format '{{json .Mounts}}'
+
+# 对齐属主并强制重建容器（关键：restart 不会更新容器的 user 字段）
+chown -R "$_u:$_g" app
+chmod 775 app/data
+docker compose up -d --force-recreate
+docker compose logs --tail=30
+```
+
+如果执行后仍报 EACCES，按环境选对应解法：
+
+| 环境 | 原因 | 解法 |
+|---|---|---|
+| CentOS / Rocky / AlmaLinux | SELinux 拦截 bind mount | compose 的 `volumes` 行改为 `- ./app:/app:Z`，再 `docker compose up -d --force-recreate` |
+| NAS / NTFS / exFAT / CIFS 共享目录 | 文件系统不支持 Linux chown | `.env` 里改 `PUID=0`、`PGID=0`，再 `docker compose up -d --force-recreate` |
+| 用其他目录的 compose 启动 | `chown` 改错了目录 | 以 `docker inspect release-radar --format '{{json .Mounts}}'` 里的 `Source` 为准 |
 
 ## 9. 什么时候才需要封装镜像
 

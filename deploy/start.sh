@@ -26,9 +26,12 @@ _port="$(grep '^RR_PORT=' .env | cut -d= -f2)"
 
 mkdir -p app/data
 chown -R "$_puid:$_pgid" app
+echo "容器用户 PUID:PGID = ${_puid}:${_pgid}"
+echo "app/data 属主 = $(stat -c '%u:%g %a' app/data 2>/dev/null || stat -f '%u:%g %Lp' app/data)"
 
 docker compose pull
-docker compose up -d
+# 必须 force-recreate：修改 .env 中 PUID/PGID 后，restart 不会重建容器的 user 字段
+docker compose up -d --force-recreate
 docker compose ps
 echo ""
 echo "Release Radar 已启动：http://127.0.0.1:${_port}/"
