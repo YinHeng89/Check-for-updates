@@ -63,7 +63,10 @@ Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面�
 | `qyapi.weixin.qq.com` | 企业微信 Markdown |
 | `oapi.dingtalk.com` | 钉钉 Markdown |
 | `hooks.slack.com` | Slack text |
+| 含 `bark` 或以 `?type=bark` 结尾 | Bark：`{ title, body, url, group, sound }`，点击通知直达 Release |
 | 其他 | 自定义 JSON：`{ title, text, event }` |
+
+设置弹窗里的「测试 Webhook」按钮会保存当前输入框地址并立即推送一条示例消息，用来验证连通性；「测试通知」只测浏览器桌面通知。
 
 ## REST API
 
@@ -77,6 +80,7 @@ Token 与 Webhook 仅保存在本机 `data/config.json`，不会回显到页面�
 | `POST` | `/api/check` | 立即检查全部或单个仓库（可传 `{ "id": "..." }`） |
 | `POST` | `/api/read` | 标记已读（`{ "all": true }` 或 `{ "id": "..." }`） |
 | `PATCH` | `/api/settings` | 更新设置并立即重排检查计划 |
+| `POST` | `/api/webhook/test` | 向已配置的 Webhook 推送一条测试消息 |
 | `GET` | `/api/export` | 导出配置（已剔除 Token） |
 
 ## 目录结构

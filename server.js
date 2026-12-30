@@ -340,9 +340,26 @@ function scheduleNext() {
   if (checkTimer.unref) checkTimer.unref();
 }
 
+function makeTestEvent() {
+  const first = config.repos[0] || { owner: 'microsoft', repo: 'vscode' };
+  return {
+    id: makeId(),
+    repoId: first.id || '',
+    owner: first.owner,
+    repo: first.repo,
+    tag: 'v1.0.0-test',
+    name: 'Webhook 连通性测试',
+    htmlUrl: `https://github.com/${first.owner}/${first.repo}/releases`,
+    publishedAt: new Date().toISOString(),
+    foundAt: Date.now(),
+    prerelease: false,
+    read: false
+  };
+}
+
 async function sendWebhook(evt) {
   const url = (config.settings.webhookUrl || '').trim();
-  if (!url) return;
+  if (!url) return { ok: false, error: 'WEBHOOK_URL_EMPTY' };
   const title = `${evt.owner}/${evt.repo} 发布了新版本 ${evt.tag}`;
   const text = `${title}\n${evt.name || ''}\n${evt.htmlUrl}`;
   let payload;
@@ -357,18 +374,43 @@ async function sendWebhook(evt) {
     payload = { msgtype: 'markdown', markdown: { title, text: `### 🚀 GitHub 版本更新\n- 项目：${evt.owner}/${evt.repo}\n- 版本：${evt.tag}\n- 标题：${evt.name || '-'}\n- [查看 Release](${evt.htmlUrl})` } };
   } else if (/hooks\.slack\.com/.test(url)) {
     payload = { text: `${title}\n${evt.htmlUrl}` };
+  } else if (/bark/i.test(url) || /[?&]type=bark/i.test(url)) {
+    // Bark：body 为正文，url 为点击通知后的跳转地址
+    payload = {
+      title,
+      body: `${evt.owner}/${evt.repo} ${evt.tag}\n${evt.name || ''}\n${evt.htmlUrl}`,
+      url: evt.htmlUrl,
+      group: 'Release Radar',
+      sound: 'default'
+    };
   } else {
     payload = { title, text, event: evt };
   }
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(8000)
     });
+    const raw = await res.text().catch(() => '');
+    let bizError = res.ok ? '' : `HTTP ${res.status}`;
+    if (!bizError && raw) {
+      try {
+        const j = JSON.parse(raw);
+        if (j && ((j.code !== undefined && Number(j.code) !== 200) || (j.errcode !== undefined && Number(j.errcode) !== 0))) {
+          bizError = j.message || j.errmsg || `code=${j.code !== undefined ? j.code : j.errcode}`;
+        }
+      } catch (_) {}
+    }
+    if (bizError) {
+      console.error('[webhook] 推送失败:', bizError);
+      return { ok: false, error: bizError };
+    }
+    return { ok: true };
   } catch (err) {
     console.error('[webhook]', err.message);
+    return { ok: false, error: err.message };
   }
 }
 
@@ -594,6 +636,14 @@ async function handleApi(req, res, url) {
     scheduleNext();
     saveAll();
     return sendJson(res, 200, { ok: true, state: buildState() });
+  }
+
+  if (method === 'POST' && p === '/api/webhook/test') {
+    if (!(config.settings.webhookUrl || '').trim()) {
+      return sendJson(res, 400, { ok: false, error: '请先填写 WEBHOOK 地址并保存' });
+    }
+    const result = await sendWebhook(makeTestEvent());
+    return sendJson(res, result.ok ? 200 : 502, result);
   }
 
   if (method === 'GET' && p === '/api/export') {

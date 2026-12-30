@@ -612,12 +612,28 @@ on('set-lang', 'change', e => {
   render();
 });
 
-$('btn-test-notify').addEventListener('click', async () => {
+on('btn-test-notify', 'click', async () => {
   if (!('Notification' in window)) return toast(t('toast_notify_unsupported'), 'err');
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return toast(t('toast_notify_denied'), 'err');
   desktopNotify(t('test_notify_title'), t('test_notify_body'), location.href);
   toast(t('toast_notify_sent'), 'ok');
+});
+
+on('btn-test-webhook', 'click', async () => {
+  const url = $('set-webhook').value.trim();
+  if (!url) return toast(t('toast_webhook_empty'), 'err');
+  const btn = $('btn-test-webhook');
+  btn.disabled = true;
+  try {
+    await api('/api/settings', 'PATCH', { webhookUrl: url });
+    await api('/api/webhook/test', 'POST');
+    toast(t('toast_webhook_sent'), 'ok');
+  } catch (err) {
+    toast(t('toast_webhook_fail', { err: err.message }), 'err');
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 document.querySelectorAll('[data-mobile]').forEach(btn => {

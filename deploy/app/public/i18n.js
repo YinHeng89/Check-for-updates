@@ -42,7 +42,7 @@ const I18N = {
     webhook_ph: '企业微信 / 钉钉 / Slack Bot 地址',
     webhook_hint: '发现新版本时自动推送，支持企业微信、钉钉、Slack 及自定义 JSON。',
     start_check: '启动时立即检查', desktop_notify: '浏览器桌面通知',
-    test_notify: '测试通知', save_settings: '保存设置',
+    test_notify: '测试通知', test_webhook: '测试 Webhook', save_settings: '保存设置',
     open_release: '打开 Release 页面', mark_read: '标记已读', refresh_one: '刷新此项目',
     assets_title: '构建产物 / 下载资产',
     downloads: '次下载', notes_title: '更新说明',
@@ -85,7 +85,10 @@ const I18N = {
     toast_save_settings: '设置已保存',
     toast_notify_unsupported: '当前浏览器不支持桌面通知',
     toast_notify_denied: '通知权限未授予，请在浏览器地址栏设置中允许',
-    toast_notify_sent: '已发送测试通知'
+    toast_notify_sent: '已发送测试通知',
+    toast_webhook_empty: '请先填写 WEBHOOK 地址',
+    toast_webhook_sent: '测试消息已推送到 Webhook',
+    toast_webhook_fail: 'Webhook 推送失败：{err}'
   },
   en: {
     brand_sub: 'GITHUB RELEASE MONITORING UNIT · LOCAL NODE',
@@ -128,7 +131,7 @@ const I18N = {
     webhook_ph: 'WeCom / DingTalk / Slack Bot URL',
     webhook_hint: 'Auto-notify on new releases. Supports WeCom, DingTalk, Slack and custom JSON.',
     start_check: 'Check on startup', desktop_notify: 'Desktop notifications',
-    test_notify: 'Test notification', save_settings: 'Save settings',
+    test_notify: 'Test notification', test_webhook: 'Test Webhook', save_settings: 'Save settings',
     open_release: 'Open Release Page', mark_read: 'Mark as read', refresh_one: 'Refresh unit',
     assets_title: 'BUILD ARTIFACTS / DOWNLOAD ASSETS',
     downloads: 'downloads', notes_title: 'RELEASE NOTES',
@@ -171,7 +174,10 @@ const I18N = {
     toast_save_settings: 'Settings saved',
     toast_notify_unsupported: 'Desktop notifications are not supported in this browser',
     toast_notify_denied: 'Notification permission denied. Allow it in the browser address bar.',
-    toast_notify_sent: 'Test notification sent'
+    toast_notify_sent: 'Test notification sent',
+    toast_webhook_empty: 'Enter a WEBHOOK URL first',
+    toast_webhook_sent: 'Test message sent to Webhook',
+    toast_webhook_fail: 'Webhook failed: {err}'
   }
 };
 
